@@ -1,0 +1,415 @@
+---
+title: "The Fitness Blueprint"
+subtitle: "Exposing Training Trends"
+author: "Mary Alalade"
+output: html_notebook
+---
+<style>
+
+.title {
+  font-family: "Georgia", serif;
+  font-weight: bold;
+}
+
+.subtitle {
+  font-family: "Georgia", serif;
+  font-weight: bold;
+  font-style: italic;
+}
+
+body {
+  background-color: #F9F9FF;
+}
+</style>
+
+### Libraries
+```{r}
+library(datadictionary)
+library(tidyverse)
+library(ggplot2)
+library(dplyr)
+library(ggthemes)
+library(corrplot)
+library(ggcorrplot)
+```
+
+### Summary
+
+> This analysis based on a synthetic data set (Khorasani, 2024), will determine if a relationship exists between the individual's body fat percentage. The information gathered could be vital in aiding in the training sessions of newcomers and even experts. A comprehensive analysis of certain workout habits can help individuals focus on which elements of a gym member contribute to their healthy body fat percentage. Data preprocessing showed that there were no missing or null variables in the data set. Exploratory data analysis displayed strong segmentation in between various variables such as body fat percentage, water intake, session duration, and gender. There are strong negative correlations between fat percentage and session duration, water intake, and session duration.  Gender and age do not play a significant role in the gym member's body fat percentage. While some conclusions drawn from this data set can be applied to the real world to improve skill development, it would be ill advised to completely rely on the validity of the manufactured data set when training individuals. It lacks complexity. There is a fixed scope of variables that emulate patterns of human physiological relationships that do not account for the unpredictability of life and human health.
+
+### Purpose
+
+> The purpose of this project is to analyze a data set of gym members (Khorasani, 2024) to determine if a relationship exists between a metric and the individual’s body fat percentage, using several statistical methods.
+
+### Data
+
+>**Age:** Age of the gym member.
+>
+>**Gender:** Gender of the gym member (Male or Female).
+>
+>**Weight (kg):** Member’s weight in kilograms.
+>
+>**Height (m):** Member’s height in meters.
+>
+>**Max_BPM:** Maximum heart rate (beats per minute) during workout sessions.
+>
+>**Avg_BPM:** Average heart rate during workout sessions.
+>
+>**Resting_BPM:** Heart rate at rest before workout.
+>
+>**Session_Duration (hours):** Duration of each workout session in hours.
+>
+>**Calories_Burned:** Total calories burned during each session.
+>
+>**Workout_Type:** Type of workout performed (e.g., Cardio, Strength, Yoga, HIIT).
+>
+>**Fat_Percentage:** Body fat percentage of the member.
+>
+>**Water_Intake (liters):** Daily water intake during workouts.
+>
+>**Workout_Frequency (days/week):** Number of workout sessions per week.
+>
+>**Experience_Level:** Level of experience, from beginner (1) to expert (3).
+>
+>**BMI:** Body Mass Index, calculated from height and weight.
+
+```{r}
+gym <- read.csv("gym_members_exercise_tracking.csv")
+create_dictionary(gym)
+```
+
+### Methodology
+
+> The original data set (Khorasani, 2024) was augmented to only include numerical data to create a correlation matrix. The data was also mutated to turn the gender, workout type, and experience levels into factors, so that the data can be easily categorized when visualizations are created. Also, the age variable was transformed into five age groups to ensure the data is treated as categorical instead of continuous data.
+>
+> Several libraries were used to develop an analysis for this data set. They include datadictionary, tidyverse, ggplot2, dplyr, ggthemes, corrplot, and ggcorrplot. Data dictionary library performed a quality analysis of the data to ensure that there were no missing or null values. The library also created a readable table that included the name, type, and summary statistcs of the data. The corrplot library created in-depth correlation matrix of all the numerica variables in the data set. The tidyverse and dplyr libraries offered data manipulation and transforamtion tools. Libraries ggplot2, ggthemes, and ggcorrplot created many visualizations including scatterplots, correlation matrixes, and bar charts (Wickham et al., 2023).
+
+
+```{r}
+gym_2 <- gym %>%
+  mutate(
+    Gender = factor(Gender),
+    Workout_Type = factor(Workout_Type),
+    Experience_Level  = factor(Experience_Level),
+    Age = Age,
+    Session_Duration = Session_Duration..hours.,
+    Water_Intake = Water_Intake..liters.
+  ) %>%
+  mutate(Age_Group = cut(Age, 
+                         breaks = c(17, 25, 35, 45, 55, 65),
+                         labels = c("18-25", "26-35", "36-45", "46-55", "56-65"),
+                         ))
+```
+
+
+```{r}
+gender_summary <- gym_2 %>%
+  group_by(Workout_Type, Gender) %>%
+  summarize(Avg_Fat_Percentage = mean(Fat_Percentage), .groups = "drop")
+```
+
+```{r}
+age_summary <- gym_2 %>%
+  group_by(Workout_Type, Age_Group) %>%
+  summarize(Avg_Fat_Percentage = mean(Fat_Percentage), .groups ="drop")
+```
+
+```{r}
+exp_summary <- gym_2 %>%
+  group_by(Workout_Type, Experience_Level) %>%
+  summarize(Avg_Fat_Percentage = mean(Fat_Percentage), .groups ="drop")
+```
+
+
+### Exploratory Data Analysis
+
+```{r}
+dim(gym)
+
+cat("There are", ncol(gym), "columns and ", nrow(gym), "rows in this data set.")
+```
+> The original data with 973 observations and 15 features was dwindled down to a data set with dimensions of 973 observations and 13 features to create a correlation matrix.
+
+```{r}
+summary(gym)
+```
+> No missing values or null values in the data set. The units are based on the metric system. The mean and median values of each numeric variable are close together, indicating that the distribution is balanced with no noticeable outliers that influence the data set (Illowsky & Dean, 2020). This will most likely make the visualizations and analysis easier to interpret.
+
+```{r}
+hist(gym$BMI, main = "Histogram of BMI", xlab = "BMI",  col = "lavender")
+```
+
+> The BMI of this gym population is skewed right. A larger portion of gym members have a lower BMI. Continued exercise does tend to lower BMI, so this is an expected outcome.
+
+```{r}
+hist(gym$Age, xlim=c(10, 65), main = "Histogram of Age", xlab = "Age",  col = "lavender")
+```
+
+> There is roughly an equal distribution of ages, except on the extremities of the population. Around 80 members on each side of the tail. Age groups from 40 to 45 and 20 to 25 are the highest population groups. Those age groups might be more concerned about improving their health.
+
+```{r}
+hist(gym$Avg_BPM, main = "Histogram of Average BPM", xlab = "BPM",  col = "lavender")
+```
+> The histogram of the average BPM is slightly left-skewed. But there is no noticeable concentration of BPMs in the gym members population. Lower blood pressure correlates to a managed weight, healthy diet, and lower stress. There is a nice variety of BPM levels in this group.
+
+```{r}
+hist(gym$Session_Duration..hours., main = "Histogram of Session Duration", xlab = "Hours Spent",  col = "lavender")
+```
+> Most gym members spend 1 to 1.5 hours at the gym. Individuals probably feel that they gain more value during those time blocks. There seems to be slightly more individuals who visit the gym from 1.5 to 2 hours than those the just spend 0.5 to 1 hour at the gym.
+
+```{r}
+hist(gym$Calories_Burned, xlim = c(0,2000), main = "Histogram of Calories Burned", xlab = "Calories Burned",  col = "lavender")
+```
+> The peak distribution of burnt calories is around 800 calories. The histogram is skewed to the right.
+
+```{r}
+hist(gym$Fat_Percentage, main = "Histogram of Fat Percentage", xlab = "Fat Percentage", col = "lavender")
+```
+> Gym members have a peak fat percentage of around 27%.  The histogram is skewed to the left. Very small number of gym members have low body fat percentage.
+
+```{r}
+hist(gym$Water_Intake..liters., xlim = c(1,4), main = "Histogram of Water Intake", xlab = "Water Intake (L)", col = "lavender")
+```
+> Water intake among the gym members is non-symmetrical and bimodal, showing a right-skewed distribution. There are more gym members that drink less than 2.75 L of water than gym members that drink a higher quantity water.
+
+```{r}
+ggplot(gym, aes(x=Workout_Frequency..days.week.)) +
+  geom_bar(fill = "lavender", color = "black") +
+  theme_classic() +
+  labs(title = "Visit Frequency of Gym Members", x = "Numbers of Days a Week")
+```
+> Most gym members spend about 3 or 4 days a week at the gym, with most members visiting 3 days a week. This is probably the sweet spot for members to get the most benefits from their visits without overwhelming themselves. 
+
+```{r}
+ggplot(gym, aes(x=Workout_Type)) +
+  geom_bar(fill = "lavender", color = "black") +
+  theme_classic() +
+  labs(title = "Workout Types of Gym Members", x ="Workout Type")
+```
+> There is roughly an equal number of gym members who participate in each Workout Type. HIIT is the least popular work out type compared to the others, perhaps because it is a relatively new concept in athletic training.
+
+```{r}
+ggplot(gym, aes(x=Experience_Level)) +
+  geom_bar(fill = "lavender", color = "black") +
+  theme_classic() +
+  labs(title = "Experience Level of Gym Members", x = "Experience Level") +
+  theme(legend.position = "right")
+```
+
+> A significant minority of gym members have an Experience Level of 3. Majority of gym members have an Experience Level of 2. Newcomers on their fitness journey visit the gym, while more experienced individuals tend to use other activities like sports to get their physical activity.
+
+```{r}
+ggplot(gym, aes(x=Gender)) +
+  geom_bar(fill = "lavender", color = "black") +
+  theme_classic() +
+  labs(title = "Gender of Gym Members")
+```
+
+> There are 50 more male gym members than female gym members. Gyms tend to be more male dominated, perhaps the environment or atmosphere does not cater to the female gender. Or males are more concerned with their fitness journey than females.
+
+```{r}
+corr_gym <- gym %>%
+  select(
+    Age, Weight..kg., Height..m., Max_BPM, Avg_BPM, Resting_BPM, Session_Duration..hours., 
+    Calories_Burned, Fat_Percentage, Water_Intake..liters., Workout_Frequency..days.week.,
+    Experience_Level, BMI
+  )
+
+corr_gym_matrix <- cor(corr_gym)
+
+corr_gym_matrix
+```
+
+```{r}
+ggcorrplot(corr_gym_matrix, tl.cex = 12, lab_size = 10)
+```
+> A correlation matrix analysis of all the numeric variables was created to discover any strong correlations between the variables. There are strong negative correlations between fat percentage and the following variables: Session Duration Hours, Calories Burned, Water Intake, Workout Frequency, and Experience Level. Excluding fat percentage, there is a strong positive correlation between experience level, workout frequency, water intake, calories burned, and session duration. This matrix is expected. The more calories burned, longer session duration, longer workout frequency, and higher experience level results in a lower body fat percentage. 
+
+
+```{r}
+ggplot(gym, aes(x=Fat_Percentage, y=BMI, color=Gender)) +
+  geom_point(alpha = 0.5) +
+  geom_smooth() +
+  labs(
+    title = "Fat Percentage vs. BMI by Gender",
+    x = "Fat Percentage",
+    y = "BMI"
+  )
+```
+> There is a relatively flat relationship between BMI and fat percentage based on gender. On average, males have a higher BMI than females. Between the 15 to 25 percentage range, there is a strong separation between males and females. Females only have a fat percentage between 15 to 20 percent and males only having a fat percentage between 20 to 25 percent. This could be explained through the body composition of males and females, but it is interesting that females tend to have a lower fat percentage than males between that range. Females occupy the highest fat percentage between 30 and 35, and males have the lowest between 10 and 15 percent. A strong separation exists due to the synthetic data set, therefore there is minimal overlap between the populations.
+
+```{r}
+ggplot(gym, aes(x=Fat_Percentage, y=BMI, color=Age)) +
+  geom_point(alpha = 0.5) +
+  geom_smooth(method="lm") +
+  labs(
+    title = "Fat Percentage vs. BMI by Age",
+    x = "Fat Percentage",
+    y = "BMI"
+  )
+```
+> Comparing BMI vs. fat percentage based on age did not offer any more valuable insight in the data. The gym members of all age ranges populate the graph.
+
+
+```{r}
+ggplot(age_summary, aes(x=Workout_Type, y = Avg_Fat_Percentage, fill = Age_Group)) +
+  geom_bar(stat = "identity", position = position_dodge())+
+  labs(
+    title ="Fat Percentage vs. Workout Type by Age Group",
+    y = "Fat Percentage",
+    fill = "Age Group",
+    x = "Workout Type"
+  )
+```
+> When examining workout type effect of fat percentage, it seems that age of the gym members does not play a significant role. Age Group 56-65 have a higher fat percentage in the Strength category. They also have the lowest fat percentage in the HIIT category. On average all workout types results in the same fat percentage for gym percentages.
+
+```{r}
+ggplot(gender_summary, aes(x=Workout_Type, y = Avg_Fat_Percentage, fill = Gender)) +
+  geom_bar(stat = "identity", position = position_dodge())+
+  labs(
+    title ="Average Fat Percentage vs. Workout Type by Gender",
+    y = "Fat Percentage",
+    x = "Workout Type"
+  )
+```
+> Males have lower fat percentage than females across the board for all workout types. This can be explained based on the anatomical composition of males and females (Dorwart, 2024). 
+
+```{r}
+ggplot(exp_summary, aes(x=Workout_Type, y = Avg_Fat_Percentage, fill = Experience_Level)) +
+  geom_bar(stat = "identity", position = position_dodge())+
+  labs(
+    title ="Fat Percentage vs. Workout Type by Experience Level",
+    x = "Workout Type",
+    y = "Average Fat Percentage",
+    fill = "Experience Level"
+  )
+```
+> Interestingly, gym members with Experience Level of 1 and 2 have relatively the same fat percentage across all workout types. When the gym member has an experience level of 3, their fat percentage significantly decreases. This implies that once the gym members have mastered their craft, they will be able to lower their body fat.
+
+
+```{r}
+ggplot(gym_2, aes(x = Session_Duration, y = Fat_Percentage, color = Gender)) +
+  geom_point(alpha = 0.5) +
+  geom_smooth(method = "lm") +
+  labs(
+    title = "Fat Percentage vs. Session Duration by Gender",
+    x = "Session Duration (hours)",
+    y = "Fat Percentage"
+  )
+```
+> Based on session duration, body fat percentage is split into two groups. A session duration between 0.5 and 1.5 hours results in a body fat percentage between 20 and 35 percent. A session duration between 1.5 and 2.0 hours results in a body fat percentage of 10 and 20 percent. Females have a higher body fat percentage than males. A more discrete line occurs as session duration length grows. This solidifies the correlation that a longer gym session results in lower body fat percentage, but stronger results occur when the gym member hits the 1.5-hour mark.  
+
+```{r}
+ggplot(gym_2, aes(x = Session_Duration, y = Fat_Percentage, color = Experience_Level)) +
+  geom_point(alpha = 0.5) +
+  geom_smooth(method = "lm") +
+  labs(
+    title = "Fat Percentage vs. Session Duration by Experience Level",
+    x = "Session Duration (hours)",
+    y = "Fat Percentage",
+    color = "Experience Level"
+  )
+```
+> Only Experience Level 3 gym members have a session duration over 1.5 hours. They also never spend fewer hours in the gym. Experience Level 1 gym members only spend 0.5 hours to 1 hour in the gym. Experience Level 1 and 2 gym members spend between 1.0 and 1.5 hours in the gym. This implies that more experienced a gym member is, the longer they spend in the gym.
+
+```{r}
+ggplot(gym_2, aes(x = Session_Duration, y = Fat_Percentage, color = Age_Group)) +
+  geom_point(alpha = 0.5) +
+  geom_smooth(method = "lm") +
+  labs(
+    title = "Fat Percentage vs. Session Duration by Age Group",
+    x = "Session Duration (hours)",
+    y = "Fat Percentage",
+    color = "Age Group"
+  )
+```
+>This graph implies that age does not play a factor in the fat percentage and session duration hours. There was an expectation to see younger gym members to have a longer session duration than older members. But gym members of all ages populate the graph. Age group 56-65 has lower body fat percentage and age group 36-45 have a higher body percentage. There must be another motivating factor that encourages gym members to remain at a session longer besides youth.
+
+```{r}
+ggplot(gym_2, aes(x = Water_Intake, y = Fat_Percentage)) +
+  geom_point(alpha = 0.5) +
+  geom_smooth(method = "lm") +
+  labs(
+    title = "Water Intake vs. Fat Percentage",
+    x = "Water Intake (L)",
+    y = "Fat Percentage"
+  )
+```
+> There is not a strong correlation between water intake and fat percentage. Over approximately 2.7-liter mark gym members have a lower fat percentage. There is a cluster of gym members who drink approximately 2.7 liters water, who have a lower fat percentage than the rest of the population. There is also a cluster of gym members who drink approximately 3.5 liters of water who have a lower fat percentage than the rest of the population. This group is even lower than the previously described cluster.
+
+```{r}
+ggplot(gym_2, aes(x = Water_Intake, y = Fat_Percentage, color = Experience_Level)) +
+  geom_point(alpha = 0.5) +
+  geom_smooth(method = "lm") +
+  labs(
+    title = "Water Intake vs. Fat Percentage by Experience Level",
+    x = "Water Intake (L)",
+    y = "Fat Percentage",
+    color = "Experience Level"
+  )
+```
+> The two previously described clusters belong to Experience Level 3 gym members. This group has a significantly lower body percentage than the rest of the population. This implies that Experience Level 3 gym members are more strategic with their water intake to achieve a lower body percentage.
+
+```{r}
+ggplot(gym_2, aes(x = Water_Intake, y = Fat_Percentage, color = Gender)) +
+  geom_point(alpha = 0.5) +
+  geom_smooth(method = "lm") +
+  labs(
+    title = "Water Intake vs. Fat Percentage by Gender",
+    x = "Water Intake (L)",
+    y = "Fat Percentage"
+  )
+```
+
+> Upon further analysis, male Experience Level 3 gym members drink around 3.5 L of water and have a significantly lower fat percentage than the rest of the population. Female Experience Level 3 gym members drink approximately 2.7 liters of water and have a significantly lower body percentage than the rest of the female population and a large portion of the male population. This implies that expert female gym members can have a better health than most of the gym member population.
+
+```{r}
+ggplot(gym_2, aes(x = Water_Intake, y = Session_Duration, color = Experience_Level)) +
+  geom_point(alpha = 0.5) +
+  geom_smooth(method = "lm") +
+  labs(
+    title = "Water Intake vs. Session Duration by Experience Level",
+    x = "Water Intake (L)",
+    y = "Session Duration"
+  )
+```
+
+> Higher water intake does not affect Experience Level 1 and 2 gym members, regarding their session duration length. However, only Experience Level 2 gym members stay in the gym from 1 to 1.5 hours, while Level 1 can stay at the gym from 0.5 to 1.5 hours.
+
+### Results
+
+> A correlation matrix gives a snapshot of the relationships between the variables in a data set. The values that range from -1 to +1 can tell you the strength and direction of the relationship A perfect positive correlation indicates that as one variable increases the other increases proportionally, a zero correlation indicates no linear correlation, and perfect negative correlation indicates that as one variable increases, the other decreases proportionally (Bobbit, 2021). Using this visualization will help uncover any patterns in the gym member population. For a deeper analysis, scatter plots were created to examine trends and expose any outliers. 
+>
+> The age of gym members does not play an important factor on body fat percentage. This can be seen in correlations between water intake and fat percentage, fat percentage and session duration hours, fat percentage and work out type, as well as BMI and fat percentage. There seems to be minimal influence on the other variables based on age. However, gender does influence this correlation analysis. Males consistently have lower body fat percentage than females. This is expected based on the hormonal and physiological differences of the two genders, with males having a higher muscle mass. The healthy range for women falls between 20 to 25 percent. Males have a healthy range between 10 to 15 percent (Dorwart, 2024). 
+>
+> Experience level also does play a significant factor to the body fat percentage. This could be in part due to Experience Level 3 gym members spending 1.5 to 2 hours at the gym. All members in that experience level have a body fat percentage lower than 20 percent, with males having a 10-15 percent body fat and females having a 15-20 percent body fat. This segment of the population can be classified as healthy, based on the previously discussed definitions. Analyzing water intake reveals that Experience Level 3 female gym members drink about 2.7 liters of water. Experience Level 3 male gym members drink about 3.5 liters of water. Overall, increasing training efficiency and hydration increases performance. Another implication is that better hydration leads to longer session duration for the gym members.
+
+
+### Conclusions
+
+> The goal of this project is to find any useful insights that could help train gym enthusiasts. At first it was proposed that the analysis focus on BMI, but on further research the focus was turned to fat percentage as it is a more accurate representation of health (Dorwart, 2024). The variables compared were session duration, water intake, experience level, gender, and workout type to detect the strongest variable that creates a productive gym session. From analysis, we can conclude that age does not play a major factor in the exercise habits of healthier individuals. People of any age have the capability of having a productive fitness journey. Higher water intake does lead to a lower body fat percentage, so that could be useful information for individuals on a fitness journey.  At Experience Level 3, individuals experience an even lower body fat percentage than individuals with Experience Level 1 and 2. Longer session durations also help with lower fat percentage in individuals. However, work out types like HIIT, Cardio, Strength and Yoga does not play important factor in lower body fat percentage. A conclusion that can be made is that any type of movement is beneficial to decreasing body fat.
+>
+> Because this is a synthetic data set, extrapolating this data to people in the real world will be difficult and risky. The data only mimics general patterns and properties like women having higher body fat and BMI than women. This will obviously amplify any bias and heavily skew results compared to the real world. The visualizations show strong separations between genders, session durations, and experience levels. Obtaining a realistic data set will create a more accurate profile of an average gym member that can be used to bolster an individual's fitness journey. Also, this data set does not account for the gym members diet, sleep duration, and stress levels.
+
+
+### Reference List
+
+<p style="padding-left:0.5in; text-indent:-0.5in;">
+Bobbitt, Z. (2021, April 27). *What is considered to be a “strong” correlation?* Statology. https://www.statology.org/what-is-a-strong-correlation/
+</p>
+<p style="padding-left:0.5in; text-indent:-0.5in;">
+Cleveland Clinic. (n.d.). *BMI (body mass index): What it is & how to calculate.* Retrieved November 21, 2025, from https://my.clevelandclinic.org/health/articles/9464-body-mass-index-bmi
+</p>
+<p style="padding-left:0.5in; text-indent:-0.5in;">
+Dorwart, L. (2024, February 26). *Body fat percentage charts for men and women.* Verywell Health. https://www.verywellhealth.com/body-fat-percentage-chart-8550202
+</p>
+<p style="padding-left:0.5in; text-indent:-0.5in;">
+Illowsky, B., & Dean, S. (2020). *Skewness and the mean, median, and mode*. In *Statistics* (Section 2.6). OpenStax. https://openstax.org/books/statistics/pages/2-6-skewness-and-the-mean-median-and-mode
+</p>
+<p style="padding-left:0.5in; text-indent:-0.5in;">
+Khorasani, V. (2024). *Gym Members Exercise Dataset* [Data set]. Kaggle. https://www.kaggle.com/datasets/valakhorasani/gym-members-exercise-dataset
+</p>
+<p style="padding-left:0.5in; text-indent:-0.5in;">
+Wickham, H., Çetinkaya-Rundel, M., & Grolemund, G. (2023). *R for data science* (2nd ed.). https://r4ds.hadley.nz/
+</p>
+
